@@ -7,7 +7,6 @@ import jakarta.json.JsonObject;
 import jpchs.isuApp.client.StudyGroupClient;
 import jpchs.isuApp.client.StudyGroupClientFactory;
 import jpchs.isuApp.ejb.api.IsuService;
-import org.eclipse.microprofile.rest.client.inject.RestClient;
 
 @Stateless
 public class IsuServiceBean implements IsuService {
@@ -17,7 +16,6 @@ public class IsuServiceBean implements IsuService {
 
     @Override
     public void moveStudents(long fromId, long toId) {
-        System.out.println(1);
         StudyGroupClient client = clientFactory.create();
         JsonObject from = client.getById(fromId);
         JsonObject to = client.getById(toId);
@@ -32,7 +30,6 @@ public class IsuServiceBean implements IsuService {
         JsonObject patchedFrom = Json.createObjectBuilder(from)
                 .add("students-count", 0L)
                 .build();
-        System.out.println(4);
 
         client.update(toId, patchedTo);
         client.update(fromId, patchedFrom);
@@ -40,10 +37,8 @@ public class IsuServiceBean implements IsuService {
 
     @Override
     public void changeEduForm(long groupId, String newForm) {
-        System.out.println(2);
         StudyGroupClient client = clientFactory.create();
         JsonObject group = client.getById(groupId);
-        System.out.println(3);
 
         JsonObject patchedGroup = Json.createObjectBuilder(group)
                 .add("form-of-education", newForm)

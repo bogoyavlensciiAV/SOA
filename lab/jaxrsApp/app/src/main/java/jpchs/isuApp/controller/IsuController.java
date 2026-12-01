@@ -2,7 +2,6 @@ package jpchs.isuApp.controller;
 
 import jakarta.ejb.EJB;
 import jakarta.ws.rs.*;
-import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jpchs.isuApp.ejb.api.IsuService;
 
