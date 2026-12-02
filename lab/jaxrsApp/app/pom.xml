@@ -21,6 +21,20 @@
     </dependency>
 
     <dependency>
+      <groupId>jakarta.xml.ws</groupId>
+      <artifactId>jakarta.xml.ws-api</artifactId>
+      <version>4.0.1</version>
+      <scope>provided</scope>
+    </dependency>
+
+    <dependency>
+      <groupId>jakarta.jws</groupId>
+      <artifactId>jakarta.jws-api</artifactId>
+      <version>3.0.0</version>
+      <scope>provided</scope>
+    </dependency>
+
+    <dependency>
       <groupId>jpchs</groupId>
       <artifactId>isu-ejb</artifactId>
       <version>${project.version}</version>
@@ -37,6 +51,24 @@
   <build>
     <finalName>isu-web</finalName>
     <plugins>
+      <plugin>
+        <groupId>com.sun.xml.ws</groupId>
+        <artifactId>jaxws-maven-plugin</artifactId>
+        <version>4.0.2</version>
+        <executions>
+          <execution>
+            <goals><goal>wsgen</goal></goals>
+            <phase>process-classes</phase>
+            <configuration>
+              <sei>jpchs.isuApp.soap.IsuSoapEndpoint</sei>
+              <genWsdl>true</genWsdl>
+              <keep>true</keep>
+              <resourceDestDir>${project.build.directory}/wsdl</resourceDestDir>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+
       <plugin>
         <artifactId>maven-war-plugin</artifactId>
         <configuration>
