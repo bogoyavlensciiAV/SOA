@@ -1,0 +1,223 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mule xmlns="http://www.mulesoft.org/schema/mule/core"
+      xmlns:apikit="http://www.mulesoft.org/schema/mule/mule-apikit"
+      xmlns:http="http://www.mulesoft.org/schema/mule/http"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="
+        http://www.mulesoft.org/schema/mule/core
+        http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+        http://www.mulesoft.org/schema/mule/http
+        http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
+        http://www.mulesoft.org/schema/mule/mule-apikit
+        http://www.mulesoft.org/schema/mule/mule-apikit/current/mule-apikit.xsd">
+
+    <flow name="api-main">
+        <http:listener
+                config-ref="api-httpListenerConfig"
+                path="/*">
+            <http:response
+                    statusCode="#[vars.httpStatus default 200]">
+                <http:headers>
+                    #[vars.outboundHeaders default {}]
+                </http:headers>
+            </http:response>
+            <http:error-response
+                    statusCode="#[vars.httpStatus default 500]">
+                <http:body>#[payload]</http:body>
+                <http:headers>
+                    #[vars.outboundHeaders default {}]
+                </http:headers>
+            </http:error-response>
+        </http:listener>
+
+        <logger
+                level="INFO"
+                category="isu.gateway"
+                message='#[attributes.method ++ " " ++ attributes.requestPath]'/>
+        <apikit:router config-ref="api-config"/>
+
+        <error-handler>
+            <on-error-propagate
+                    type="WSC:SOAP_FAULT"
+                    logException="true">
+                <logger
+                        level="WARN"
+                        category="isu.gateway.soap"
+                        message="#[error.detailedDescription]"/>
+                <set-variable
+                        variableName="isuFault"
+                        value='#[%dw 2.0
+                        import try from dw::Runtime
+                        output application/java
+                        ns isu http://isu.jpchs/
+
+                        var parsed = try(() -> do {
+                            var detail = error.errorMessage.payload.detail
+                            var parsedDetail =
+                                if (detail is String or detail is Binary)
+                                    read(detail, "application/xml")
+                                else
+                                    detail
+                            ---
+                            parsedDetail.isu#IsuFault
+                                default parsedDetail.detail.isu#IsuFault
+                                default {}
+                        })
+                        ---
+                        if (parsed.success)
+                            parsed.result
+                        else
+                            {}
+                    ]'/>
+                <set-variable
+                        variableName="httpStatus"
+                        value='#[do {
+                            var status =
+                                vars.isuFault.status as Number
+                                    default 500
+                            ---
+                            if ([400, 404, 409, 422, 500]
+                                contains status)
+                                status
+                            else
+                                500
+                        }]'/>
+                <set-payload
+                        mimeType="application/json"
+                        value='#[%dw 2.0
+                            import try from dw::Runtime
+                            output application/json
+
+                            var result = try(() ->
+                                read(
+                                    vars.isuFault.body default "",
+                                    "application/json"
+                                )
+                            )
+
+                            ---
+                            if (result.success)
+                                result.result
+                            else {
+                                errors: [
+                                    {
+                                        code: "SOAP_ERROR",
+                                        message: "ISU service error"
+                                    }
+                                ]
+                            }
+                        ]'/>
+                <set-variable
+                        variableName="outboundHeaders"
+                        value='#[{
+                            "Content-Type": "application/json"
+                        }]'/>
+            </on-error-propagate>
+
+            <on-error-propagate
+                    type="APIKIT:*"
+                    logException="true">
+                <logger
+                        level="WARN"
+                        category="isu.gateway.apikit"
+                        message="#[error.description]"/>
+                <set-variable
+                        variableName="httpStatus"
+                        value='#[{
+                            BAD_REQUEST: 400,
+                            NOT_FOUND: 404,
+                            METHOD_NOT_ALLOWED: 405,
+                            NOT_ACCEPTABLE: 406,
+                            UNSUPPORTED_MEDIA_TYPE: 415,
+                            NOT_IMPLEMENTED: 501
+                        }[error.errorType.identifier]
+                            default 500]'/>
+                <set-payload
+                        mimeType="application/json"
+                        value='#[output application/json
+                            ---
+                            {
+                                errors: [
+                                    {
+                                        code: error.errorType.identifier,
+                                        message: error.description
+                                    }
+                                ]
+                            }
+                        ]'/>
+                <set-variable
+                        variableName="outboundHeaders"
+                        value='#[{
+                            "Content-Type": "application/json"
+                        }]'/>
+            </on-error-propagate>
+
+            <on-error-propagate type="APP:SERVICE_UNAVAILABLE">
+                <set-variable
+                        variableName="httpStatus"
+                        value="#[503]"/>
+
+                <set-payload
+                        mimeType="application/json"
+                        value='#[output application/json
+                            ---
+                            {
+                                errors: [
+                                    {
+                                        code: "SERVICE_UNAVAILABLE",
+                                        message: "No healthy service instances"
+                                    }
+                                ]
+                            }
+                        ]'/>
+                <set-variable
+                        variableName="outboundHeaders"
+                        value='#[{
+                            "Content-Type": "application/json"
+                        }]'/>
+            </on-error-propagate>
+
+            <on-error-propagate
+                    type="ANY"
+                    logException="true">
+                <logger
+                        level="ERROR"
+                        category="isu.gateway.error"
+                        message='#[output application/json
+                            ---
+                            {
+                                correlationId: correlationId,
+                                errorType:
+                                    error.errorType.namespace
+                                    ++ ":"
+                                    ++ error.errorType.identifier,
+                                description: error.description,
+                                detailedDescription:
+                                    error.detailedDescription
+                            }
+                        ]'/>
+                <set-variable
+                        variableName="httpStatus"
+                        value="#[500]"/>
+                <set-payload
+                        mimeType="application/json"
+                        value='#[output application/json
+                            ---
+                            {
+                                errors: [
+                                    {
+                                        code: "SERVER_ERROR",
+                                        message: "Internal server error"
+                                    }
+                                ]
+                            }
+                        ]'/>
+                <set-variable
+                        variableName="outboundHeaders"
+                        value='#[{
+                            "Content-Type": "application/json"
+                        }]'/>
+            </on-error-propagate>
+        </error-handler>
+    </flow>
+</mule>

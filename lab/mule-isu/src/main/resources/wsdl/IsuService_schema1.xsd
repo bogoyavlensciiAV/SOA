@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<xs:schema version="1.0" targetNamespace="http://isu.jpchs/" xmlns:tns="http://isu.jpchs/" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+
+  <xs:element name="IsuFault" nillable="true" type="tns:faultInfo"/>
+
+  <xs:element name="changeEduForm" type="tns:changeEduForm"/>
+
+  <xs:element name="changeEduFormResponse" type="tns:changeEduFormResponse"/>
+
+  <xs:element name="moveStudents" type="tns:moveStudents"/>
+
+  <xs:element name="moveStudentsResponse" type="tns:moveStudentsResponse"/>
+
+  <xs:complexType name="changeEduForm">
+    <xs:sequence>
+      <xs:element name="groupId" type="xs:long"/>
+      <xs:element name="newForm" type="xs:string" minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="changeEduFormResponse">
+    <xs:sequence/>
+  </xs:complexType>
+
+  <xs:complexType name="faultInfo">
+    <xs:sequence>
+      <xs:element name="body" type="xs:string" minOccurs="0"/>
+      <xs:element name="status" type="xs:int"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="moveStudents">
+    <xs:sequence>
+      <xs:element name="fromId" type="xs:long"/>
+      <xs:element name="toId" type="xs:long"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="moveStudentsResponse">
+    <xs:sequence/>
+  </xs:complexType>
+</xs:schema>
+

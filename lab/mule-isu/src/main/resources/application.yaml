@@ -1,0 +1,24 @@
+http:
+  host: "0.0.0.0"
+  port: "19844"
+
+study-group:
+  protocol: "HTTPS"
+  host: "localhost"
+  port: "40834"
+  base-path: "/"
+
+isu:
+  soap:
+    host: "localhost"
+    port: "18941"
+    url: "https://localhost:18941/isu/IsuService"
+
+tls:
+  trust-store-path: "tls/truststore.p12"
+  trust-store-password: "changeit"
+
+consul:
+  host: "localhost"
+  port: "16776"
+  study-group-service: "mainApp"

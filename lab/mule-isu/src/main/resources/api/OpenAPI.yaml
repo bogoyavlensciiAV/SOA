@@ -1,0 +1,765 @@
+openapi: 3.0.3
+
+info:
+  title: ITMO STUDENTS REST API
+  description: |
+    REST API для управления коллекцией учебных групп StudyGroup.
+
+    Спецификация описывает два веб-сервиса:
+    1. Основной сервис управления коллекцией StudyGroup.
+    2. Второй сервис /isu, выполняющий дополнительные операции посредством вызова API первого сервиса.
+  version: 0.0.1
+
+tags:
+  - name: Study Groups CRUD
+    description: "Базовые операции управления коллекцией StudyGroup"
+  - name: Study Groups Statistics
+    description: "Статистические операции над коллекцией StudyGroup"
+  - name: ISU
+    description: "Дополнительные операции второго веб-сервиса /isu"
+
+paths:
+
+  /study-groups:
+    get:
+      tags:
+        - Study Groups CRUD
+      summary: Получить массив учебных групп
+      description: |
+        Возвращает массив объектов StudyGroup.
+
+        Поддерживаются фильтрация, сортировка и постраничный вывод результатов.
+      operationId: getStudyGroups
+      parameters:
+        - $ref: '#/components/parameters/Filter'
+        - $ref: '#/components/parameters/Sort'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Массив найденных учебных групп
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StudyGroup'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+    post:
+      tags:
+        - Study Groups CRUD
+      summary: Добавить учебную группу
+      description: |
+        Создаёт новый объект StudyGroup.
+
+        Поля id и creation-date генерируются сервером автоматически,
+        поэтому клиент не должен передавать их в запросе.
+
+        Данные должны передаваться в формате JSON.
+      operationId: createStudyGroup
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudyGroupCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudyGroup'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /study-groups/{id}:
+    get:
+      tags:
+        - Study Groups CRUD
+      summary: Получить учебную группу по ID
+      description: Возвращает объект StudyGroup с указанным идентификатором.
+      operationId: getStudyGroupById
+      parameters:
+        - $ref: '#/components/parameters/StudyGroupId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudyGroup'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+    put:
+      tags:
+        - Study Groups CRUD
+      summary: Обновить учебную группу
+      description: |
+        Полностью обновляет существующий объект StudyGroup.
+
+        ID объекта передаётся в URL.
+        Поля id и creation-date генерируются сервером и не должны
+        изменяться клиентом.
+      operationId: updateStudyGroup
+      parameters:
+        - $ref: '#/components/parameters/StudyGroupId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudyGroupUpdate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudyGroup'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+    delete:
+      tags:
+        - Study Groups CRUD
+      summary: Удалить учебную группу
+      description: Удаляет учебную группу с указанным ID.
+      operationId: deleteStudyGroup
+      parameters:
+        - $ref: '#/components/parameters/StudyGroupId'
+      responses:
+        '204':
+          description: No Content
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /study-groups/expelled-students/sum:
+    get:
+      tags:
+        - Study Groups Statistics
+      summary: Рассчитать сумму expelled-students
+      description: |
+        Возвращает сумму значений поля expelled-students
+        для всех объектов коллекции.
+      operationId: sumExpelledStudents
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpelledStudentsSum'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /study-groups/students-count/{students-count}/count:
+    get:
+      tags:
+        - Study Groups Statistics
+      summary: Получить количество групп с заданным students-count
+      description: |
+        Возвращает количество объектов StudyGroup,
+        значение поля students-count которых равно заданному.
+      operationId: countByStudentsCount
+      parameters:
+        - name: students-count
+          in: path
+          required: true
+          description: Значение students-count для поиска.
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+          example: 100
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CountResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /study-groups/name/starts-with/{prefix}:
+    get:
+      tags:
+        - Study Groups Statistics
+      summary: Найти группы по началу имени
+      description: |
+        Возвращает массив объектов StudyGroup,
+        значение поля name которых начинается с указанной подстроки.
+      operationId: findByNamePrefix
+      parameters:
+        - name: prefix
+          in: path
+          required: true
+          description: Начальная подстрока имени группы.
+          schema:
+            type: string
+            minLength: 1
+          example: Math
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StudyGroup'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /isu/group/{from-group}/move/{to-group}:
+    post:
+      tags:
+        - ISU
+      summary: Переместить студентов из одной группы в другую
+      description: |
+        Перемещает всех студентов из исходной учебной группы
+        в целевую.
+
+        Операция выполняется вторым веб-сервисом /isu,
+        который взаимодействует с API первого сервиса.
+      operationId: moveStudents
+      parameters:
+        - name: from-group
+          in: path
+          required: true
+          description: ID исходной группы.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+          example: 3417
+        - name: to-group
+          in: path
+          required: true
+          description: ID целевой группы.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+          example: 3418
+      responses:
+        '204':
+          description: No Content
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Конфликт при выполнении операции
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                errors:
+                  - code: Conflict
+                    message: "Невозможно переместить студентов из группы в саму себя."
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /isu/group/{group-id}/change-edu-form/{new-form}:
+    post:
+      tags:
+        - ISU
+      summary: Изменить форму обучения группы
+      description: |
+        Изменяет значение form-of-education указанной учебной группы
+        на значение, переданное в URL.
+
+        Операция выполняется вторым веб-сервисом /isu,
+        который взаимодействует с API первого сервиса.
+      operationId: changeEducationForm
+      parameters:
+        - name: group-id
+          in: path
+          required: true
+          description: ID учебной группы.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+          example: 3417
+        - name: new-form
+          in: path
+          required: true
+          description: Новая форма обучения.
+          schema:
+            $ref: '#/components/schemas/FormOfEducation'
+      responses:
+        '204':
+          description: Форма обучения успешно изменена
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+components:
+
+  schemas:
+
+    StudyGroup:
+      type: object
+      required:
+        - id
+        - name
+        - coordinates
+        - creation-date
+        - students-count
+        - expelled-students
+        - form-of-education
+      properties:
+        id:
+          type: integer
+          format: int32
+          minimum: 1
+          readOnly: true
+          description: |
+            Уникальный идентификатор.
+            Генерируется автоматически сервером.
+          example: 42
+        name:
+          type: string
+          minLength: 1
+          description: Название учебной группы.
+          example: P3417
+        coordinates:
+          $ref: '#/components/schemas/Coordinates'
+        creation-date:
+          type: string
+          format: date
+          readOnly: true
+          description: |
+            Дата создания объекта.
+            Генерируется автоматически сервером.
+          example: 2026-09-08
+        students-count:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Количество студентов.
+          example: 100
+        expelled-students:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Количество отчисленных студентов.
+          example: 5
+        form-of-education:
+          $ref: '#/components/schemas/FormOfEducation'
+        semester-enum:
+          allOf:
+            - $ref: '#/components/schemas/Semester'
+          nullable: true
+          description: Семестр обучения.
+        group-admin:
+          allOf:
+            - $ref: '#/components/schemas/Person'
+          nullable: true
+          description: Администратор группы.
+
+    StudyGroupCreate:
+      type: object
+      required:
+        - name
+        - coordinates
+        - students-count
+        - expelled-students
+        - form-of-education
+      properties:
+        name:
+          type: string
+          minLength: 1
+          example: Mathematics Group
+        coordinates:
+          $ref: '#/components/schemas/Coordinates'
+        students-count:
+          type: integer
+          format: int64
+          minimum: 0
+          example: 100
+        expelled-students:
+          type: integer
+          format: int64
+          minimum: 1
+          example: 5
+        form-of-education:
+          $ref: '#/components/schemas/FormOfEducation'
+        semester-enum:
+          allOf:
+            - $ref: '#/components/schemas/Semester'
+          nullable: true
+        group-admin:
+          allOf:
+            - $ref: '#/components/schemas/Person'
+          nullable: true
+
+    StudyGroupUpdate:
+      type: object
+      required:
+        - name
+        - coordinates
+        - students-count
+        - expelled-students
+        - form-of-education
+      properties:
+        name:
+          type: string
+          minLength: 1
+          example: Updated Mathematics Group
+        coordinates:
+          $ref: '#/components/schemas/Coordinates'
+        students-count:
+          type: integer
+          format: int64
+          minimum: 0
+          example: 120
+        expelled-students:
+          type: integer
+          format: int64
+          minimum: 0
+          example: 10
+        form-of-education:
+          $ref: '#/components/schemas/FormOfEducation'
+        semester-enum:
+          allOf:
+            - $ref: '#/components/schemas/Semester'
+          nullable: true
+        group-admin:
+          allOf:
+            - $ref: '#/components/schemas/Person'
+          nullable: true
+
+    Coordinates:
+      type: object
+      required:
+        - y
+      properties:
+        x:
+          type: integer
+          format: int64
+          maximum: 726
+          example: 500
+        y:
+          type: integer
+          format: int32
+          maximum: 189
+          example: 100
+
+    Person:
+      type: object
+      required:
+        - name
+        - weight
+      properties:
+        name:
+          type: string
+          minLength: 1
+          example: Ivan Ivanov
+        weight:
+          type: number
+          format: float
+          minimum: 0
+          exclusiveMinimum: true
+          example: 75.5
+        passportID:
+          type: string
+          nullable: true
+          example: AB123456
+        location:
+          allOf:
+            - $ref: '#/components/schemas/Location'
+          nullable: true
+
+    Location:
+      type: object
+      properties:
+        x:
+          type: integer
+          format: int64
+          example: 100
+        y:
+          type: integer
+          format: int64
+          example: 200
+        name:
+          type: string
+          nullable: true
+          minLength: 1
+          example: Saint Petersburg
+
+    FormOfEducation:
+      type: string
+      enum:
+        - DISTANCE_EDUCATION
+        - FULL_TIME_EDUCATION
+        - EVENING_CLASSES
+
+    Semester:
+      type: string
+      enum:
+        - FIRST
+        - THIRD
+        - SEVENTH
+
+    ExpelledStudentsSum:
+      type: object
+      description: Результат суммирования поля expelled-students по коллекции.
+      required:
+        - sum
+      properties:
+        sum:
+          type: integer
+          format: int64
+          example: 1250
+
+    CountResult:
+      type: object
+      description: Результат подсчёта количества объектов, удовлетворяющих условию.
+      required:
+        - count
+      properties:
+        count:
+          type: integer
+          format: int64
+          minimum: 0
+          example: 3
+
+    Error:
+      type: object
+      description: Ошибка
+      required:
+        - errors
+      properties:
+        errors:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/ErrorItem'
+
+    ErrorItem:
+      type: object
+      description: Одна конкретная ошибка.
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+          description: Машиночитаемый код ошибки.
+          example: Error
+        message:
+          type: string
+          description: Человекочитаемое описание ошибки.
+          example: Description of error
+
+  parameters:
+
+    StudyGroupId:
+      name: id
+      in: path
+      required: true
+      description: Уникальный ID учебной группы.
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+      example: 42
+
+    Filter:
+      name: filter
+      in: query
+      required: false
+      style: form
+      explode: true
+      description: |
+        Условия фильтрации в LHS bracket-нотации `field[operator]=value`.
+
+        Каждое условие передаётся отдельным параметром `filter`,
+        параметры объединяются через `&`. Все условия объединяются по И.
+
+        Пример:
+        ```
+        GET /study-groups?filter=name[like]=Math&filter=students-count[gte]=50&filter=students-count[lte]=200
+        ```
+
+        Поддерживаемые поля: id, name, coordinates.x, coordinates.y,
+        creation-date, students-count, expelled-students, form-of-education,
+        semester-enum, group-admin.name, group-admin.weight,
+        group-admin.passportID, group-admin.location.x,
+        group-admin.location.y, group-admin.location.name.
+
+        Операторы: eq, ne, like, ilike, notlike, notilike, gt, lt,
+        gte, lte, inlist, notinlist, isnull.
+      schema:
+        type: array
+        items:
+          type: string
+      examples:
+        singleCondition:
+          summary: Одно условие
+          value:
+            - "name[like]=Math"
+        multipleConditions:
+          summary: Несколько условий через &
+          value:
+            - "students-count[gte]=50"
+            - "students-count[lte]=200"
+            - "form-of-education[inlist]=FULL_TIME_EDUCATION,EVENING_CLASSES"
+
+    Sort:
+      name: sort
+      in: query
+      required: false
+      style: form
+      explode: true
+      description: |
+        Условия сортировки в нотации `field[direction]`.
+
+        Каждое поле сортировки передаётся отдельным параметром `sort`,
+        параметры объединяются через `&`. Порядок применения определяется
+        порядком следования параметров в строке запроса.
+
+        Пример:
+        ```
+        GET /study-groups?sort=name[asc]&sort=students-count[asc]
+        ```
+
+        Список полей — тот же, что и у параметра `filter`.
+        Направления: asc, desc.
+      schema:
+        type: array
+        items:
+          type: string
+      examples:
+        singleField:
+          summary: Сортировка по одному полю
+          value:
+            - "students-count[desc]"
+        multipleFields:
+          summary: Сортировка по нескольким полям через &
+          value:
+            - "name[asc]"
+            - "students-count[asc]"
+
+    Page:
+      name: page
+      in: query
+      required: false
+      description: |
+        Порядковый номер страницы.
+        Нумерация страниц начинается с 0.
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+      example: 0
+
+    PageSize:
+      name: pageSize
+      in: query
+      required: false
+      description: Количество элементов на одной странице.
+      schema:
+        type: integer
+        minimum: 1
+        default: 25
+      example: 25
+
+  responses:
+
+    BadRequest:
+      description: Bad Request
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            errors:
+              - code: PARSE_ERROR
+                message: "Некорректный формат запроса"
+
+    ValidationError:
+      description: Unprocessable Entity
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            errors:
+              - code: INVALID_FIELD
+                message: "Некорректное поле A: должно быть так-то так-то"
+              - code: INVALID_FIELD
+                message: "Некорректное поле B: должно быть так-то так-то"
+
+    NotFound:
+      description: Not Found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            errors:
+              - code: GROUP_NOT_FOUND
+                message: "Учебная группа с указанным ID не найдена."
+
+    InternalServerError:
+      description: Internal Server Error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            errors:
+              - code: SERVER_ERROR
+                message: "Внутренняя ошибка сервера."

@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mule xmlns="http://www.mulesoft.org/schema/mule/core"
+      xmlns:apikit="http://www.mulesoft.org/schema/mule/mule-apikit"
+      xmlns:http="http://www.mulesoft.org/schema/mule/http"
+      xmlns:wsc="http://www.mulesoft.org/schema/mule/wsc"
+      xmlns:tls="http://www.mulesoft.org/schema/mule/tls"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="
+        http://www.mulesoft.org/schema/mule/core
+        http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+        http://www.mulesoft.org/schema/mule/http
+        http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
+        http://www.mulesoft.org/schema/mule/mule-apikit
+        http://www.mulesoft.org/schema/mule/mule-apikit/current/mule-apikit.xsd
+        http://www.mulesoft.org/schema/mule/wsc
+        http://www.mulesoft.org/schema/mule/wsc/current/mule-wsc.xsd
+        http://www.mulesoft.org/schema/mule/tls
+        http://www.mulesoft.org/schema/mule/tls/current/mule-tls.xsd">
+
+    <configuration-properties file="application.yaml"/>
+    <tls:context name="backend-tls-context">
+        <tls:trust-store
+                path="${tls.trust-store-path}"
+                type="PKCS12"
+                password="${tls.trust-store-password}"/>
+    </tls:context>
+
+    <http:request-config name="consul-http-config">
+
+        <http:request-connection
+                protocol="HTTP"
+                host="${consul.host}"
+                port="${consul.port}"/>
+
+    </http:request-config>
+
+    <http:listener-config name="api-httpListenerConfig">
+        <http:listener-connection
+                host="${http.host}"
+                port="${http.port}"/>
+    </http:listener-config>
+
+    <http:request-config
+            name="study-group-rest-config"
+            basePath="${study-group.base-path}">
+        <http:request-connection
+                protocol="HTTPS"
+                host="#[vars.backendHost]"
+                port="#[vars.backendPort]"
+                tlsContext="backend-tls-context"/>
+    </http:request-config>
+
+    <http:request-config name="isu-soap-http-config">
+        <http:request-connection
+                protocol="HTTPS"
+                host="${isu.soap.host}"
+                port="${isu.soap.port}"
+                tlsContext="backend-tls-context"/>
+        <http:response-validator>
+            <http:success-status-code-validator
+                    values="100..500"/>
+        </http:response-validator>
+    </http:request-config>
+
+    <wsc:config name="isu-soap-config">
+        <wsc:connection
+                wsdlLocation="wsdl/IsuService.wsdl"
+                service="IsuService"
+                port="IsuPort"
+                address="${isu.soap.url}">
+            <wsc:custom-transport-configuration>
+                <wsc:http-transport-configuration
+                        requesterConfig="isu-soap-http-config"/>
+            </wsc:custom-transport-configuration>
+        </wsc:connection>
+    </wsc:config>
+
+    <apikit:config
+            name="api-config"
+            api="api/OpenAPI.yaml"
+            outboundHeadersMapName="outboundHeaders"
+            httpStatusVarName="httpStatus">
+        <apikit:flow-mappings>
+            <apikit:flow-mapping
+                    resource="/study-groups"
+                    action="get"
+                    flow-ref="study-group-proxy"/>
+
+            <apikit:flow-mapping
+                    resource="/study-groups"
+                    action="post"
+                    flow-ref="study-group-proxy"/>
+
+            <apikit:flow-mapping
+                    resource="/study-groups/{id}"
+                    action="get"
+                    flow-ref="study-group-proxy"/>
+
+            <apikit:flow-mapping
+                    resource="/study-groups/{id}"
+                    action="put"
+                    flow-ref="study-group-proxy"/>
+
+            <apikit:flow-mapping
+                    resource="/study-groups/{id}"
+                    action="delete"
+                    flow-ref="study-group-proxy"/>
+
+            <apikit:flow-mapping
+                    resource="/study-groups/expelled-students/sum"
+                    action="get"
+                    flow-ref="study-group-proxy"/>
+
+            <apikit:flow-mapping
+                    resource="/study-groups/students-count/{students-count}/count"
+                    action="get"
+                    flow-ref="study-group-proxy"/>
+
+            <apikit:flow-mapping
+                    resource="/study-groups/name/starts-with/{prefix}"
+                    action="get"
+                    flow-ref="study-group-proxy"/>
+
+            <apikit:flow-mapping
+                    resource="/isu/group/{from-group}/move/{to-group}"
+                    action="post"
+                    flow-ref="move-students"/>
+
+            <apikit:flow-mapping
+                    resource="/isu/group/{group-id}/change-edu-form/{new-form}"
+                    action="post"
+                    flow-ref="change-education-form"/>
+        </apikit:flow-mappings>
+    </apikit:config>
+</mule>

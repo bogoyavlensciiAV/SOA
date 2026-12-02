@@ -1,0 +1,193 @@
+<mule xmlns="http://www.mulesoft.org/schema/mule/core"
+      xmlns:http="http://www.mulesoft.org/schema/mule/http"
+      xmlns:wsc="http://www.mulesoft.org/schema/mule/wsc"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="
+        http://www.mulesoft.org/schema/mule/core
+        http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+        http://www.mulesoft.org/schema/mule/http
+        http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
+        http://www.mulesoft.org/schema/mule/wsc
+        http://www.mulesoft.org/schema/mule/wsc/current/mule-wsc.xsd">
+    <sub-flow name="discover-study-group">
+        <http:request
+                config-ref="consul-http-config"
+                method="GET"
+                path="/v1/health/service/${consul.study-group-service}"
+                target="availableServices">
+            <http:query-params>
+                #[{passing: "true"}]
+            </http:query-params>
+        </http:request>
+
+        <choice>
+            <when expression="#[isEmpty(vars.availableServices)]">
+                <raise-error
+                        type="APP:SERVICE_UNAVAILABLE"
+                        description="No healthy Study Group instances"/>
+            </when>
+        </choice>
+
+        <set-variable
+                variableName="selectedService"
+                value="#[vars.availableServices[
+                floor(random() * sizeOf(vars.availableServices))
+            ]]"/>
+
+        <set-variable
+                variableName="backendHost"
+                value='#[if (isEmpty(vars.selectedService.Service.Address))
+                vars.selectedService.Node.Address
+            else
+                vars.selectedService.Service.Address]'/>
+
+        <set-variable
+                variableName="backendPort"
+                value="#[vars.selectedService.Service.Port]"/>
+
+        <logger
+                level="INFO"
+                category="isu.gateway.discovery"
+                message='#[ "Selected Study Group: "
+                ++ vars.backendHost
+                ++ ":"
+                ++ (vars.backendPort as String)]'/>
+    </sub-flow>
+
+    <flow name="study-group-proxy">
+        <flow-ref name="discover-study-group"/>
+
+        <http:request
+                config-ref="study-group-rest-config"
+                method="#[attributes.method]"
+                path="#[attributes.requestPath]"
+                followRedirects="false">
+            <http:body>#[payload]</http:body>
+
+            <http:headers>
+                <![CDATA[#[output application/java
+                ---
+                attributes.headers filterObject ((value, key) ->
+                    [
+                        "content-type",
+                        "accept",
+                        "authorization",
+                        "if-match",
+                        "if-none-match"
+                    ] contains lower(key as String)
+                )]]]>
+            </http:headers>
+
+            <http:query-params>
+                #[attributes.queryParams]
+            </http:query-params>
+
+            <http:response-validator>
+                <http:success-status-code-validator
+                        values="100..599"/>
+            </http:response-validator>
+        </http:request>
+
+        <set-variable
+                variableName="httpStatus"
+                value="#[attributes.statusCode]"/>
+
+        <set-variable
+                variableName="outboundHeaders"
+                value='#[attributes.headers
+                    filterObject ((value, key) ->
+                        [
+                            "content-type",
+                            "location",
+                            "etag",
+                            "last-modified",
+                            "cache-control",
+                            "www-authenticate"
+                        ] contains lower(key as String)
+                    )
+                ]'/>
+    </flow>
+
+    <flow name="move-students">
+        <set-payload
+                mimeType="application/xml"
+                value='#[%dw 2.0
+                    output application/xml
+                    ns isu http://isu.jpchs/
+                    ---
+                    {
+                        isu#moveStudents: {
+                            fromId:
+                                attributes.uriParams."from-group"
+                                    as Number,
+
+                            toId:
+                                attributes.uriParams."to-group"
+                                    as Number
+                        }
+                    }
+                ]'/>
+
+        <wsc:consume
+                config-ref="isu-soap-config"
+                operation="moveStudents">
+            <wsc:message>
+                <wsc:body>#[payload]</wsc:body>
+            </wsc:message>
+        </wsc:consume>
+
+        <set-variable
+                variableName="httpStatus"
+                value="#[204]"/>
+
+        <set-variable
+                variableName="outboundHeaders"
+                value="#[{}]"/>
+
+        <set-payload value="#[null]"/>
+    </flow>
+
+    <flow name="change-education-form">
+        <set-payload
+                mimeType="application/xml"
+                value='#[%dw 2.0
+                output application/xml
+                ns isu http://isu.jpchs/
+                ---
+                {
+                    isu#changeEduForm: {
+                        groupId:
+                            attributes.uriParams."group-id"
+                                as Number,
+                        newForm:
+                            attributes.uriParams."new-form"
+                                as String
+                    }
+                }
+            ]'/>
+
+        <logger level="INFO" message="BEFORE WSC"/>
+
+        <wsc:consume
+                config-ref="isu-soap-config"
+                operation="changeEduForm">
+            <wsc:message>
+                <wsc:body>#[payload]</wsc:body>
+            </wsc:message>
+        </wsc:consume>
+
+        <logger level="INFO" message="AFTER WSC"/>
+
+        <set-variable
+                variableName="httpStatus"
+                value="#[204]"/>
+
+        <set-variable
+                variableName="outboundHeaders"
+                value="#[{}]"/>
+
+        <set-payload value="#[null]"/>
+
+        <logger level="INFO" message="FLOW COMPLETED"/>
+    </flow>
+</mule>

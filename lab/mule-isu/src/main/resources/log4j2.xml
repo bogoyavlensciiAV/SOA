@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Configuration packages="com.kloudtek.mule.elogging.log4j2">
+    <Appenders>
+        <Console name="console" target="SYSTEM_OUT">
+            <PatternLayout
+                    pattern="%-5p %d{yyyy-MM-dd HH:mm:ss.SSS} [%t] [%X{correlationId}] %c: %m%n%ex"/>
+        </Console>
+
+        <RollingFile
+                name="file"
+                fileName="${sys:mule.home}${sys:file.separator}logs${sys:file.separator}mule-isu.log"
+                filePattern="${sys:mule.home}${sys:file.separator}logs${sys:file.separator}mule-isu-%i.log">
+            <PatternLayout
+                    pattern="%-5p %d{yyyy-MM-dd HH:mm:ss.SSS} [%t] [%X{correlationId}] %c: %m%n%ex"/>
+            <SizeBasedTriggeringPolicy size="10 MB"/>
+            <DefaultRolloverStrategy max="10"/>
+        </RollingFile>
+    </Appenders>
+    <Loggers>
+        <AsyncLogger
+                name="org.mule.service.http"
+                level="DEBUG"/>
+
+        <AsyncLogger
+                name="org.mule.extension.http"
+                level="DEBUG"/>
+
+        <AsyncLogger
+                name="org.mule.service.http.impl.service.HttpMessageLogger"
+                level="DEBUG"/>
+
+        <AsyncLogger
+                name="org.mule.extension.ws"
+                level="DEBUG"/>
+
+        <AsyncLogger
+                name="org.mule.module.apikit"
+                level="DEBUG"/>
+
+        <AsyncLogger
+                name="isu.gateway"
+                level="DEBUG"/>
+
+        <AsyncLogger
+                name="org.mule"
+                level="INFO"/>
+
+        <AsyncLogger
+                name="com.mulesoft"
+                level="INFO"/>
+
+        <AsyncRoot level="INFO">
+            <AppenderRef ref="console"/>
+            <AppenderRef ref="file"/>
+        </AsyncRoot>
+    </Loggers>
+</Configuration>
