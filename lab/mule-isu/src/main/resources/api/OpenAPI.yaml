@@ -20,6 +20,28 @@ tags:
 
 paths:
 
+  /study-groups/lhs-definitions:
+    get:
+      tags:
+        - Study Groups CRUD
+      summary: Получить определения полей для фильтрации
+      description: |
+        Возвращает список доступных полей,
+        поддерживаемых операторов фильтрации,
+        типов данных и допустимых значений.
+      operationId: getLhsDefinitions
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LHSDefinition'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
   /study-groups:
     get:
       tags:
@@ -347,6 +369,25 @@ paths:
 components:
 
   schemas:
+
+    LHSDefinition:
+      type: object
+      properties:
+        field:
+          type: string
+        ops:
+          type: array
+          items:
+            type: string
+        type:
+          type: string
+        allowedEnum:
+          type: array
+          nullable: true
+          items:
+            type: string
+        humanReadable:
+          type: string
 
     StudyGroup:
       type: object

@@ -58,7 +58,7 @@
 		eduSubmitting = true;
 		try {
 			const updated = await changeEducationForm(id, newForm);
-			toastSuccess(`Форма обучения группы «${updated.name}» изменена на ${FORM_OF_EDUCATION_LABELS[newForm]}.`);
+			toastSuccess(`Форма обучения группы изменена на ${FORM_OF_EDUCATION_LABELS[newForm]}.`);
 			eduGroupId = '';
 		} catch (err) {
 			toastError(err, 'Не удалось изменить форму обучения.');

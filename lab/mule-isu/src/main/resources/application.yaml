@@ -17,6 +17,7 @@ isu:
 tls:
   trust-store-path: "tls/truststore.p12"
   trust-store-password: "changeit"
+  password: "333333"
 
 consul:
   host: "localhost"

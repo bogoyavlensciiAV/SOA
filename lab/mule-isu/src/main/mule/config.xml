@@ -36,8 +36,28 @@
 
     <http:listener-config name="api-httpListenerConfig">
         <http:listener-connection
-                host="${http.host}"
-                port="${http.port}"/>
+                host="0.0.0.0"
+                port="19844"
+                protocol="HTTPS">
+
+            <tls:context>
+                <tls:key-store
+                        path="${mule.home}/certs/server.p12"
+                        type="PKCS12"
+                        password="${tls.password}"
+                        keyPassword="${tls.password}"/>
+            </tls:context>
+
+        </http:listener-connection>
+
+        <http:listener-interceptors>
+            <http:cors-interceptor allowCredentials="false">
+                <http:origins>
+                    <http:public-resource/>
+                </http:origins>
+            </http:cors-interceptor>
+        </http:listener-interceptors>
+
     </http:listener-config>
 
     <http:request-config
@@ -130,6 +150,11 @@
                     resource="/isu/group/{group-id}/change-edu-form/{new-form}"
                     action="post"
                     flow-ref="change-education-form"/>
+
+            <apikit:flow-mapping
+                    resource="/study-groups/lhs-definitions"
+                    action="get"
+                    flow-ref="study-group-proxy"/>
         </apikit:flow-mappings>
     </apikit:config>
 </mule>

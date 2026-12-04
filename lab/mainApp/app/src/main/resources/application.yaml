@@ -5,7 +5,7 @@ spring:
   cloud:
     consul:
       host: localhost
-      port: 6776
+      port: ${CONSUL_PORT:16776}
       discovery:
         prefer-ip-address: true
         ip-address: localhost

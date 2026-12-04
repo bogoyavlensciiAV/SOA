@@ -1,10 +1,11 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { resolve } from '$app/paths';
 
 	const links = [
-		{ href: '/', label: 'Study Groups', icon: 'table' as const },
-		{ href: '/statistics/', label: 'Statistics', icon: 'chart' as const },
-		{ href: '/isu/', label: 'ISU', icon: 'swap' as const }
+		{ href: resolve('/'), label: 'Study Groups', icon: 'table' as const },
+		{ href: resolve('/statistics'), label: 'Statistics', icon: 'chart' as const },
+		{ href: resolve('/isu'), label: 'ISU', icon: 'swap' as const }
 	];
 
 	function isActive(href: string): boolean {
